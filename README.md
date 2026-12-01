@@ -89,10 +89,13 @@ python explainers/cielo_azul.py --voz kokoro:em_alex                  # -> cielo
 - `explainers/superman_24h.py`: "¿Qué pasaría si Superman apareciera 24 horas?", con humor mexicano. `--limpio` hace una versión sin groserías. Las groserías fuertes aparecen pocas veces y nunca en la portada, siguiendo las reglas de anuncios de YouTube. No dibuja al personaje (es de DC).
 - `explainers/ultron_24h.py`: "¿Qué pasaría si Ultron apareciera 24 horas?", con humor mexicano y `--limpio`. Usa datos reales de la IFR (robots industriales), la IEA (centros de datos) y la estructura de internet. No dibuja al personaje (es de Marvel).
 - `explainers/doctor_doom_24h.py` y `explainers/rayo_mcqueen_24h.py`: humor mexicano con `--limpio`. Usan datos verificados (peso de armaduras, admisión en la ONU, rendimiento de autos de carreras, límite de 110 km/h). No dibujan a los personajes (Marvel y Disney/Pixar).
+- `explainers/comedia_24h.py`: serie cómica de 15 videos (Bob Esponja, Homer, Shrek, Deadpool, Bugs Bunny, Michael Scott, Peter Griffin, Patricio, Gru, Chandler, Chapulín Colorado, Pato Lucas, Burro, Jake, Cartman). Historias fantasiosas con groserías mexicanas; `--limpio` las cambia por versiones suaves. Ningún personaje se dibuja: se cuenta con noticieros, chats, contadores, listas y gráficas. `--lista` muestra los nombres y `--todos` hace los 15 seguidos.
 - `explainers/engine.py`: motor común (voz, ajuste de duración por escena, fundidos, música con ducking, exportación). Para un video nuevo solo escribes el guion y las escenas.
 
 ```bash
 python explainers/godzilla_24h.py          # -> data/explicativos/godzilla_24h/godzilla_24h_kokoro_em_alex.mp4
+python explainers/comedia_24h.py homer     # -> data/explicativos/homer_24h/homer_24h_kokoro_em_alex.mp4
+python explainers/comedia_24h.py --todos   # los 15, uno tras otro
 ```
 
 ## Configuración (variables de entorno)
