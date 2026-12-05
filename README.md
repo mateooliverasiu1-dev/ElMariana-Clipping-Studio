@@ -90,12 +90,14 @@ python explainers/cielo_azul.py --voz kokoro:em_alex                  # -> cielo
 - `explainers/ultron_24h.py`: "¿Qué pasaría si Ultron apareciera 24 horas?", con humor mexicano y `--limpio`. Usa datos reales de la IFR (robots industriales), la IEA (centros de datos) y la estructura de internet. No dibuja al personaje (es de Marvel).
 - `explainers/doctor_doom_24h.py` y `explainers/rayo_mcqueen_24h.py`: humor mexicano con `--limpio`. Usan datos verificados (peso de armaduras, admisión en la ONU, rendimiento de autos de carreras, límite de 110 km/h). No dibujan a los personajes (Marvel y Disney/Pixar).
 - `explainers/comedia_24h.py`: serie cómica de 15 videos (Bob Esponja, Homer, Shrek, Deadpool, Bugs Bunny, Michael Scott, Peter Griffin, Patricio, Gru, Chandler, Chapulín Colorado, Pato Lucas, Burro, Jake, Cartman). Historias fantasiosas con groserías mexicanas; `--limpio` las cambia por versiones suaves. Ningún personaje se dibuja: se cuenta con noticieros, chats, contadores, listas y gráficas. `--lista` muestra los nombres y `--todos` hace los 15 seguidos.
+- `explainers/pueblo_comida.py`: historia 3D "En este pueblo, cada persona tiene UNA sola comida favorita…", narrada en primera persona por el que es diferente. Usa `explainers/blocky3d.py`, un motor 3D ligero propio (numpy + PIL, solo CPU, sin Blender): personajes de bloques originales con animaciones, pueblo, luz de día/tarde/noche, sombras, letreros y brillos. `explainers/historia3d.py` agrega los subtítulos de una palabra a la vez (sincronizados con Faster-Whisper `tiny` si está instalado) y renderiza 2 tomas en paralelo (`ELMARIANA_3D_WORKERS`). Un video de ~50 s tarda unos 5 min en un CPU de 2 núcleos.
 - `explainers/engine.py`: motor común (voz, ajuste de duración por escena, fundidos, música con ducking, exportación). Para un video nuevo solo escribes el guion y las escenas.
 
 ```bash
 python explainers/godzilla_24h.py          # -> data/explicativos/godzilla_24h/godzilla_24h_kokoro_em_alex.mp4
 python explainers/comedia_24h.py homer     # -> data/explicativos/homer_24h/homer_24h_kokoro_em_alex.mp4
 python explainers/comedia_24h.py --todos   # los 15, uno tras otro
+python explainers/pueblo_comida.py         # historia 3D -> data/explicativos/pueblo_comida/pueblo_comida_kokoro_em_alex.mp4
 ```
 
 ## Configuración (variables de entorno)

@@ -290,6 +290,12 @@ class Explainer:
         os.replace(tmp, final)
         return last
 
+    def render_scenes(self) -> None:
+        prev = None
+        for idx in range(len(self.scenes)):
+            prev = self.render_scene(idx, prev)
+            print("escena", self.scenes[idx][0], "ok", flush=True)
+
     def mix_audio(self, path, voice: np.ndarray | None) -> None:
         n = int((self.total + 1) * SR)
         music = np.zeros(n, np.float32)
@@ -341,10 +347,7 @@ class Explainer:
             voice = self.voice_track(self.prepare_voice(voice_name))
 
         (self.out / "scenes").mkdir(exist_ok=True)
-        prev = None
-        for idx in range(len(self.scenes)):
-            prev = self.render_scene(idx, prev)
-            print("escena", self.scenes[idx][0], "ok", flush=True)
+        self.render_scenes()
         lst = self.out / "scenes" / "list.txt"
         lst.write_text("".join(f"file '{s[0]}.mp4'\n" for s in self.scenes), encoding="utf-8")
         audio = self.out / "audio.wav"
