@@ -368,6 +368,16 @@ class Explainer:
             soft = np.convolve(talking.astype(np.float32), np.ones(int(0.3 * SR)) / (0.3 * SR), mode="same")
             duck = 1 - 0.5 * np.clip(soft, 0, 1)        # mientras hablan, la música baja otro poco
             out = gain * music * duck + v
+            sfx = self.sfx_fn(self.total, self.durs) if getattr(self, "sfx_fn", None) else None
+            if sfx is not None and np.abs(sfx).max() > 0:
+                fx = np.zeros(n, np.float32)
+                fx[:min(n, len(sfx))] = sfx[:n]
+                out += fx * (v_rms * 0.9 / (np.sqrt(np.mean(fx[np.abs(fx) > 1e-3] ** 2)) + 1e-6))
+        elif getattr(self, "sfx_fn", None):
+            sfx = self.sfx_fn(self.total, self.durs)
+            fx = np.zeros(n, np.float32)
+            fx[:min(n, len(sfx))] = sfx[:n]
+            out = 0.35 * music + 0.6 * fx / (np.abs(fx).max() + 1e-6)
         out /= max(1.0, np.max(np.abs(out)) / 0.95)
         write_stereo(path, out)
 

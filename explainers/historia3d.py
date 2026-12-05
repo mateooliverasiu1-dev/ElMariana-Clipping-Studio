@@ -76,8 +76,8 @@ def align_times(words, wav_path, offset):
 
 def draw_word(img: Image.Image, word: str, hi: bool, age: float, y=int(H * 0.56), size=104):
     """Una palabra al centro con borde negro y un pequeño salto al aparecer."""
-    pop = 1.0 + 0.22 * max(0.0, 1 - age / 0.09)
-    s = int(size * pop)
+    pop = 1.0 + (0.38 if hi else 0.22) * max(0.0, 1 - age / (0.12 if hi else 0.09))
+    s = int(size * (1.2 if hi else 1.0) * pop)
     f = font(s)
     d = ImageDraw.Draw(img)
     col = YELLOW if hi else (255, 255, 255)
@@ -103,6 +103,32 @@ class Story(E.Explainer):
         self.words = {}
         self.music_file = None
         self.use_music_file = True
+        self.punch = True
+        self.titles = {}          # escena -> (texto con *, "palabra" o segundos)
+        self.no_captions = set()  # escenas sin subtítulo palabra por palabra (por ejemplo, la pregunta final)
+        self.sfx_events = []      # (escena, "palabra" o segundos, tipo, volumen)
+        self.cut_whoosh = 0.35
+        self.sfx_fn = self.build_sfx
+
+    def resolve(self, i, when, dur):
+        if isinstance(when, str):
+            for w, _, a, _ in self.timed_words(i, dur):
+                if w.lower().strip("¿¡,.…'\"").startswith(when.lower()):
+                    return a
+            return dur * 0.5
+        return float(when) if when >= 0 else dur + float(when)
+
+    def build_sfx(self, total, durs):
+        n = int((total + 1) * E.SR)
+        out = np.zeros(n, np.float32)
+        starts = np.concatenate([[0], np.cumsum(durs)])
+        rng = np.random.default_rng(7)
+        if self.cut_whoosh:
+            for i in range(1, len(durs)):
+                put(out, starts[i] - 0.18, sfx("whoosh", rng) * self.cut_whoosh)
+        for i, when, kind, gain in self.sfx_events:
+            put(out, starts[i] + self.resolve(i, when, durs[i]), sfx(kind, rng) * gain)
+        return out
 
     def base_music(self, total, durs, tense=(), seed=1):
         """Canción de data/musica/ (o --musica); si no hay ninguna, música original generada."""
@@ -116,8 +142,19 @@ class Story(E.Explainer):
     def _make_fn(self, i):
         def fn(t, dur):
             words = self.timed_words(i, dur)
-            img = self.draw_fns[i](t, dur, words).convert("RGBA")
-            for w, hi, a, b in words:
+            img = self.draw_fns[i](t, dur, words)
+            if self.punch:
+                for w, hi, a, b in words:
+                    if hi and 0 <= t - a < 0.35:
+                        img = punch_zoom(img, 1 - (t - a) / 0.35)
+                        break
+            img = img.convert("RGBA")
+            if i in self.titles:
+                text, when = self.titles[i]
+                t0 = self.resolve(i, when, dur)
+                if t >= t0:
+                    draw_title(img, text, t - t0)
+            for w, hi, a, b in ([] if i in self.no_captions else words):
                 if a <= t < b + (0.25 if w[-1:] in ".?!…" else 0.0):
                     draw_word(img, w.strip(",.;:"), hi, t - a)
                     break
@@ -261,3 +298,144 @@ def cozy_music(total, durs=None, tense=(), seed=1, bpm=86):
         t += bar
         k += 1
     return out
+
+
+
+# ------------------------------------------------------------------ efectos de imagen
+def punch_zoom(img, k):
+    """Zoom rápido de impacto (k de 1 a 0)."""
+    z = 1 + 0.07 * k
+    w, h = img.size
+    cw, ch = int(w / z), int(h / z)
+    return img.crop(((w - cw) // 2, (h - ch) // 2, (w + cw) // 2, (h + ch) // 2)).resize((w, h), Image.BILINEAR)
+
+
+def draw_title(img, text, age, y=int(H * 0.24)):
+    """Pregunta o frase final, grande, en dos renglones si hace falta, con salto y temblor."""
+    d = ImageDraw.Draw(img)
+    words = text.split()
+    lines, cur = [], []
+    for w in words:
+        cur.append(w)
+        if len(" ".join(cur).replace("*", "")) > 14:
+            lines.append(cur[:-1] or cur)
+            cur = [] if cur[:-1] == [] else [w]
+    if cur:
+        lines.append(cur)
+    pop = 1 + 0.35 * max(0.0, 1 - age / 0.18)
+    size = int(112 * pop)
+    f = font(size)
+    jit = 3 * np.sin(age * 40) if age < 0.5 else 0
+    # franja oscura detrás para que se lea
+    band = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    ImageDraw.Draw(band).rectangle([0, y - 110, W, y + 130 * len(lines) - 40], fill=(0, 0, 0, int(110 * min(1, age / 0.2))))
+    img.alpha_composite(band)
+    for li, ln in enumerate(lines):
+        x = W / 2 - sum(f.getlength(w.replace("*", "") + " ") for w in ln) / 2 + jit
+        for w in ln:
+            hi = "*" in w
+            ww = w.replace("*", "")
+            d.text((x, y + li * 132), ww, font=f, anchor="lm", fill=(YELLOW if hi else (255, 255, 255)) + (255,),
+                   stroke_width=12, stroke_fill=(0, 0, 0, 255))
+            x += f.getlength(ww + " ")
+
+
+# ------------------------------------------------------------------ efectos de sonido (sintetizados, originales)
+def put(out, at, sig):
+    s0 = int(at * E.SR)
+    if s0 < 0:
+        sig = sig[-s0:]
+        s0 = 0
+    if s0 < len(out) and len(sig):
+        seg = out[s0:s0 + len(sig)]
+        seg += sig[:len(seg)]
+
+
+def sfx(kind, rng=None):
+    rng = rng or np.random.default_rng(0)
+    sr = E.SR
+
+    def tt(d):
+        return np.arange(int(d * sr)) / sr
+
+    if kind == "whoosh":
+        t = tt(0.45)
+        noise = rng.standard_normal(len(t))
+        env = np.sin(np.pi * t / t[-1]) ** 2
+        k = 12
+        sm = np.convolve(noise, np.ones(k) / k, mode="same")
+        return (0.6 * (noise - sm) * env).astype(np.float32)
+    if kind == "slam":           # portazo
+        t = tt(0.7)
+        thud = np.sin(2 * np.pi * (60 + 80 * np.exp(-t * 20)) * t) * np.exp(-t * 7)
+        crack = rng.standard_normal(len(t)) * np.exp(-t * 40)
+        return (0.9 * thud + 0.5 * crack).astype(np.float32)
+    if kind == "knock":          # tres golpes
+        out = np.zeros(int(1.3 * sr), np.float32)
+        for k in range(3):
+            t = tt(0.18)
+            hit = np.sin(2 * np.pi * 140 * t) * np.exp(-t * 35) + 0.4 * rng.standard_normal(len(t)) * np.exp(-t * 80)
+            put(out, k * 0.38, hit.astype(np.float32))
+        return out
+    if kind == "sting":          # golpe de tensión (acorde disonante)
+        t = tt(1.6)
+        x = sum(np.sin(2 * np.pi * f * t) for f in (311, 330, 466, 622)) / 4
+        return (x * np.exp(-t * 2.2) * (1 - np.exp(-t * 200)) + 0.6 * np.sin(2 * np.pi * 50 * t) * np.exp(-t * 5)).astype(np.float32)
+    if kind == "boom":
+        t = tt(1.4)
+        return (np.sin(2 * np.pi * (38 + 60 * np.exp(-t * 8)) * t) * np.exp(-t * 3) + 0.3 * rng.standard_normal(len(t)) * np.exp(-t * 12)).astype(np.float32)
+    if kind == "heartbeat":
+        out = np.zeros(int(1.0 * sr), np.float32)
+        for dt in (0.0, 0.24):
+            t = tt(0.25)
+            put(out, dt, (np.sin(2 * np.pi * (45 + 25 * np.exp(-t * 20)) * t) * np.exp(-t * 16)).astype(np.float32))
+        return out
+    if kind == "riser":
+        t = tt(1.8)
+        f = 200 + 900 * (t / t[-1]) ** 2
+        ph = 2 * np.pi * np.cumsum(f) / sr
+        return (0.4 * np.sin(ph) * (t / t[-1]) ** 2 + 0.2 * rng.standard_normal(len(t)) * (t / t[-1]) ** 3).astype(np.float32)
+    if kind == "glitch":
+        t = tt(0.5)
+        sq = np.sign(np.sin(2 * np.pi * rng.choice([180, 360, 720]) * t))
+        gate = (np.floor(t * 30) % 2)
+        return (0.5 * sq * gate + 0.4 * rng.standard_normal(len(t)) * (1 - gate)).astype(np.float32) * np.exp(-t * 3)
+    if kind == "click":          # cámara / interruptor
+        t = tt(0.08)
+        return (rng.standard_normal(len(t)) * np.exp(-t * 90)).astype(np.float32)
+    if kind == "ding":
+        t = tt(1.2)
+        return (np.sin(2 * np.pi * 1320 * t) * np.exp(-t * 4) + 0.3 * np.sin(2 * np.pi * 2640 * t) * np.exp(-t * 6)).astype(np.float32)
+    if kind == "steps":
+        out = np.zeros(int(1.6 * sr), np.float32)
+        for k in range(4):
+            t = tt(0.12)
+            put(out, k * 0.38, (rng.standard_normal(len(t)) * np.exp(-t * 50) * 0.7 + np.sin(2 * np.pi * 90 * t) * np.exp(-t * 40)).astype(np.float32))
+        return out
+    if kind == "crowd":          # murmullo / risas lejanas
+        t = tt(2.0)
+        x = np.zeros(len(t))
+        for _ in range(6):
+            f0 = rng.uniform(150, 300)
+            x += np.sin(2 * np.pi * f0 * t * (1 + 0.05 * np.sin(2 * np.pi * rng.uniform(3, 7) * t))) * (np.sin(2 * np.pi * rng.uniform(2, 5) * t) > 0.3)
+        return (0.15 * x * np.sin(np.pi * t / t[-1])).astype(np.float32)
+    raise ValueError(f"efecto desconocido: {kind}")
+
+
+# ------------------------------------------------------------------ elenco compartido de la serie
+# Protagonista original de la serie (no se parece a personajes de otros creadores):
+# sudadera roja, gorra turquesa, piel clara. Se usa igual en todas las historias.
+PROTA = dict(shirt=(205, 55, 50), pants=(40, 50, 80), skin=(250, 216, 178), hat="cap", hat_col=(30, 170, 160))
+SHIRTS = [(230, 80, 70), (80, 160, 240), (250, 200, 60), (120, 200, 110), (200, 120, 220), (250, 150, 60),
+          (90, 200, 200), (240, 240, 240), (150, 110, 80)]
+HATS = ["party", "cap", "hair", "puff", None, "beanie", "hair", None]
+
+
+def extra(rng, x, z, yaw=0.0, **kw):
+    """Personaje secundario al azar (vecinos, alumnos, multitudes)."""
+    from blocky3d import SKINS, Char
+    d = dict(shirt=rng.choice(SHIRTS), skin=rng.choice(SKINS), hat=rng.choice(HATS),
+             hat_col=rng.choice([(80, 160, 240), (240, 90, 120), (90, 200, 120), (250, 200, 60), (180, 110, 220), (110, 70, 40)]),
+             face=rng.choice(["smile", "neutral", "happy"]), anim="idle", phase=rng.uniform(0, 6), speed=rng.uniform(0.85, 1.15))
+    d.update(kw)
+    return Char(x, z, yaw=yaw, **d)

@@ -132,7 +132,7 @@ def wedge_mesh(w, h, d) -> Mesh:
 # ------------------------------------------------------------------ objetos de la escena
 class Item:
     """Malla ya colocada en el mundo."""
-    __slots__ = ("v", "faces", "tags", "normals", "fcent", "cols", "center", "tex", "emit", "shadow", "radius")
+    __slots__ = ("v", "faces", "tags", "normals", "fcent", "cols", "center", "tex", "emit", "shadow", "radius", "decal")
 
     def __init__(self, mesh: Mesh, tf: Tf, color, tex=None, emit=0.0, shadow=True, face_colors=None):
         self.v = tf.apply(mesh.verts)
@@ -158,6 +158,14 @@ class Item:
         self.tex = tex or {}          # tag -> Image RGBA (se dibuja encima del color)
         self.emit = emit              # 0..1: brillo propio (no le afecta la luz)
         self.shadow = shadow
+        self.decal = False            # True: solo se dibuja la textura (sin relleno)
+
+
+def decal(w, h, tf: Tf, tex, emit=0.0) -> Item:
+    """Calcomanía plana (foto, letrero, silueta): textura en su cara frontal (+z local)."""
+    it = Item(box_mesh(w, h, 0.02), tf, (0, 0, 0), tex={"pz": tex}, emit=emit, shadow=False)
+    it.decal = True
+    return it
 
 
 @dataclass
@@ -352,9 +360,13 @@ class Renderer:
             if sp is None:
                 continue
             col = self.shade(it.cols[fi], n, it.fcent[fi], it.emit)
+            tex = it.tex.get(it.tags[fi])
+            if it.decal:
+                if tex is not None and whole and len(f) == 4:
+                    self._texture(img, tex, sp, col, it.cols[fi], 1.0 if it.emit else 0.0)
+                continue
             pts = [tuple(p) for p in sp]
             d.polygon(pts, fill=col)
-            tex = it.tex.get(it.tags[fi])
             if tex is not None and whole and len(f) == 4:
                 self._texture(img, tex, sp, col, it.cols[fi], it.emit)
 
@@ -370,7 +382,12 @@ class Renderer:
         if co is None:
             return
         warped = tex.transform((bw, bh), Image.PERSPECTIVE, co, resample=Image.BILINEAR)
-        k = 1.0 if emit > 0 else min(1.3, (sum(shaded) + 1) / (float(sum(base)) + 1))
+        if emit > 0:
+            k = 1.0
+        elif float(sum(base)) == 0:
+            k = min(1.0, self.light.amb + 0.25)
+        else:
+            k = min(1.3, (sum(shaded) + 1) / (float(sum(base)) + 1))
         if abs(k - 1) > 0.02:
             r, g, b, a = warped.split()
             lut = [min(255, int(i * k)) for i in range(256)]
@@ -775,3 +792,83 @@ def food(kind: str, tf: Tf) -> list:
 
 
 FOODS = ["taco", "pizza", "sushi", "burger", "dona", "helado", "pastel"]
+
+
+# ------------------------------------------------------------------ interiores
+INTERIOR = Light(sun=(0.3, 0.9, 0.4), sun_col=(1.0, 0.92, 0.8), amb=0.5, sky_top=(20, 20, 26), sky_bot=(30, 30, 38),
+                 fog=(30, 26, 30), fog_start=30, fog_end=90, fog_max=0.5, shadow=0.0, night=True, vignette=0.45, sun_k=0.3)
+INTERIOR_MIEDO = Light(sun=(0.3, 0.9, 0.4), sun_col=(0.8, 0.5, 0.6), amb=0.3, sky_top=(10, 4, 8), sky_bot=(20, 6, 10),
+                       fog=(20, 4, 10), fog_start=6, fog_end=30, fog_max=0.75, shadow=0.0, night=True, vignette=0.7, sun_k=0.25)
+
+
+def room(cx, cz, w, d, h, wall, floor, ceil=(230, 228, 220), front=True) -> tuple[list, list]:
+    """Cuarto cerrado (piso aparte). Devuelve (piso, paredes y techo)."""
+    t = 0.3
+    floor_it = [Item(box_mesh(w, 0.02, d), T(cx, 0, cz), floor, shadow=False)]
+    walls = [Item(box_mesh(w, h, t), T(cx, h / 2, cz - d / 2), wall, shadow=False),
+             Item(box_mesh(t, h, d), T(cx - w / 2, h / 2, cz), tuple(int(c * 0.92) for c in wall), shadow=False),
+             Item(box_mesh(t, h, d), T(cx + w / 2, h / 2, cz), tuple(int(c * 0.92) for c in wall), shadow=False),
+             Item(box_mesh(w, t, d), T(cx, h, cz), ceil, shadow=False),
+             Item(box_mesh(w, 0.5, 0.15), T(cx, 0.25, cz - d / 2 + 0.2), tuple(int(c * 0.6) for c in wall), shadow=False)]
+    if front:
+        walls.append(Item(box_mesh(w, h, t), T(cx, h / 2, cz + d / 2), wall, shadow=False))
+    return floor_it, walls
+
+
+def bed(x, z, yaw=0.0, sheet=(90, 120, 200)) -> list:
+    b = T(x, 0, z, yaw=yaw)
+    return [Item(box_mesh(4.2, 1.2, 7), b * T(0, 0.6, 0), (120, 84, 56)),
+            Item(box_mesh(4.0, 0.6, 6.6), b * T(0, 1.5, 0.1), sheet),
+            Item(box_mesh(3.0, 0.5, 1.2), b * T(0, 2.0, -2.6), (245, 245, 240)),
+            Item(box_mesh(4.2, 3.0, 0.4), b * T(0, 1.5, -3.5), (110, 76, 50))]
+
+
+def desk(x, z, yaw=0.0, screen=None, screen_emit=0.9) -> list:
+    b = T(x, 0, z, yaw=yaw)
+    it = [Item(box_mesh(5, 0.3, 2.4), b * T(0, 2.6, 0), (150, 110, 80))]
+    for sx in (-2.2, 2.2):
+        it.append(Item(box_mesh(0.3, 2.6, 2.0), b * T(sx, 1.3, 0), (130, 95, 70)))
+    it.append(Item(box_mesh(3.0, 2.0, 0.25), b * T(0, 4.0, -0.6), (30, 30, 36),
+                   tex={"pz": screen} if screen is not None else None, emit=screen_emit if screen is not None else 0))
+    it.append(Item(box_mesh(0.4, 1.0, 0.3), b * T(0, 3.0, -0.6), (40, 40, 46)))
+    it.append(Item(box_mesh(2.2, 0.1, 0.8), b * T(0, 2.8, 0.4), (50, 50, 56)))
+    return it
+
+
+@lru_cache(maxsize=None)
+def silhouette_tex(n=1, glow=(255, 214, 120)) -> Image.Image:
+    """Ventana iluminada con 1 o 2 siluetas oscuras de bloques."""
+    im = Image.new("RGBA", (256, 256), tuple(glow) + (255,))
+    d = ImageDraw.Draw(im)
+    xs = [128] if n == 1 else [86, 172]
+    for x in xs:
+        d.rectangle([x - 22, 70, x + 22, 112], fill=(20, 16, 20, 255))
+        d.rectangle([x - 36, 116, x + 36, 200], fill=(20, 16, 20, 255))
+        d.rectangle([x - 52, 120, x - 38, 196], fill=(20, 16, 20, 255))
+        d.rectangle([x + 38, 120, x + 52, 196], fill=(20, 16, 20, 255))
+        d.rectangle([x - 34, 200, x + 34, 256], fill=(20, 16, 20, 255))
+    frame = (240, 240, 232, 255)
+    d.rectangle([0, 0, 255, 255], outline=frame, width=18)
+    d.line([0, 128, 255, 128], fill=frame, width=10)
+    return im
+
+
+def portrait(char_kw: dict, bg=(200, 220, 240), face="smile", size=384) -> Image.Image:
+    """Foto de un personaje (para cuadros en la pared): se dibuja con el mismo motor."""
+    key = (tuple(sorted((k, v) for k, v in char_kw.items() if k != "face")), bg, face, size)
+    if key in _PORTRAITS:
+        return _PORTRAITS[key]
+    lt = Light(sun=(0.4, 0.8, 0.9), sun_col=(1, 1, 1), amb=0.6, sky_top=bg, sky_bot=bg, fog=bg, shadow=0.0, vignette=0.1)
+    w = World()
+    kw = dict(char_kw)
+    kw["face"] = face
+    w.items += char_items(Char(0, 0, anim="idle", **kw), 0.0)
+    img = Renderer(Camera((0.8, 4.3, 10.5), (0, 3.9, 0), 40), lt).render(w)
+    c = img.crop((W // 2 - 380, H // 2 - 380 - 100, W // 2 + 380, H // 2 + 380 - 100)).resize((size, size))
+    out = Image.new("RGBA", (size + 40, size + 40), (250, 248, 240, 255))
+    out.paste(c, (20, 20))
+    _PORTRAITS[key] = out
+    return out
+
+
+_PORTRAITS: dict = {}
