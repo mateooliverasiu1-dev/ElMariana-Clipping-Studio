@@ -279,6 +279,7 @@ class Explainer:
         self.out = ROOT / "data" / "explicativos" / slug
         self.durs = [s[2] for s in self.scenes]
         self.clean_map = clean_map or {}
+        self.music_level = 0.18
 
     @property
     def total(self) -> float:
@@ -356,9 +357,17 @@ class Explainer:
         if voice is not None:
             v = np.zeros(n, np.float32)
             v[:min(n, len(voice))] = voice[:n]
+            v = 0.9 * v / (np.max(np.abs(v)) + 1e-6)
             env = np.convolve(np.abs(v), np.ones(int(0.25 * SR)) / (0.25 * SR), mode="same")
-            duck = 1 - 0.7 * np.clip(env / 0.03, 0, 1)
-            out = 0.32 * music * duck + 0.9 * v / (np.max(np.abs(v)) + 1e-6)
+            talking = env > 0.25 * (np.percentile(env, 95) + 1e-6)
+            v_rms = float(np.sqrt(np.mean(v[talking] ** 2))) if talking.any() else 0.2
+            audible = np.abs(music) > 1e-4
+            m_rms = float(np.sqrt(np.mean(music[audible] ** 2))) if audible.any() else 1.0
+            # volumen de la música respecto a la voz (por RMS): 18 % ≈ 15 dB por debajo
+            gain = v_rms * self.music_level / (m_rms + 1e-6)
+            soft = np.convolve(talking.astype(np.float32), np.ones(int(0.3 * SR)) / (0.3 * SR), mode="same")
+            duck = 1 - 0.5 * np.clip(soft, 0, 1)        # mientras hablan, la música baja otro poco
+            out = gain * music * duck + v
         out /= max(1.0, np.max(np.abs(out)) / 0.95)
         write_stereo(path, out)
 
@@ -367,6 +376,8 @@ class Explainer:
         ap.add_argument("modo", nargs="?", default="render", choices=["render", "frames"])
         ap.add_argument("--sin-voz", action="store_true")
         ap.add_argument("--voz", default=None, help=f"por defecto {self.default_voice}")
+        ap.add_argument("--volumen-musica", type=float, default=None,
+                        help="volumen de la música respecto a la voz, de 0 a 100 (por defecto 18)")
         ap.add_argument("--musica", default=None, help="ruta de una canción propia (audio o video) para el fondo")
         ap.add_argument("--sin-musica", action="store_true",
                         help="solo voz y efectos: para ponerle la canción desde la app de YouTube")
@@ -399,6 +410,8 @@ class Explainer:
         self.render_scenes()
         lst = self.out / "scenes" / "list.txt"
         lst.write_text("".join(f"file '{s[0]}.mp4'\n" for s in self.scenes), encoding="utf-8")
+        if args.volumen_musica is not None:
+            self.music_level = max(0.0, args.volumen_musica) / 100
         if args.musica:
             self.music_file = Path(args.musica)
             if not self.music_file.exists():
