@@ -219,6 +219,11 @@ def write_stereo(path, mono: np.ndarray) -> None:
 
 
 # ------------------------------------------------------------------ video
+def _only_fx(fn, total, durs):
+    """Pista de música vacía (silencio): la canción se agrega después en YouTube."""
+    return np.zeros(int((total + 1) * SR), np.float32)
+
+
 class Explainer:
     """scenes: [(nombre, fn(t, dur, state) -> Image RGBA, duración_base, narración), ...]
     music_fn(total, durs) -> np.ndarray mono a 44.1 kHz (sin normalizar)."""
@@ -321,6 +326,8 @@ class Explainer:
         ap.add_argument("modo", nargs="?", default="render", choices=["render", "frames"])
         ap.add_argument("--sin-voz", action="store_true")
         ap.add_argument("--voz", default=None, help=f"por defecto {self.default_voice}")
+        ap.add_argument("--sin-musica", action="store_true",
+                        help="solo voz y efectos: para ponerle la canción desde la app de YouTube")
         if self.clean_map:
             ap.add_argument("--limpio", action="store_true", help="sin groserías (versión suave)")
         args = ap.parse_args(argv)
@@ -350,6 +357,9 @@ class Explainer:
         self.render_scenes()
         lst = self.out / "scenes" / "list.txt"
         lst.write_text("".join(f"file '{s[0]}.mp4'\n" for s in self.scenes), encoding="utf-8")
+        if args.sin_musica:
+            base_fn = self.music_fn
+            self.music_fn = lambda total, durs: _only_fx(base_fn, total, durs)
         audio = self.out / "audio.wav"
         self.mix_audio(audio, voice)
         silent = self.out / "silent.mp4"
@@ -358,6 +368,8 @@ class Explainer:
         suffix = "sin_voz" if args.sin_voz else voice_name.replace(":", "_").replace("@", "_")
         if ACTIVE_CLEAN:
             suffix += "_limpio"
+        if args.sin_musica:
+            suffix += "_sin_musica"
         final = self.out / f"{self.slug}_{suffix}.mp4"
         tmp = final.with_name(final.stem + ".tmp.mp4")
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(silent), "-i", str(audio), "-map", "0:v", "-map", "1:a",
