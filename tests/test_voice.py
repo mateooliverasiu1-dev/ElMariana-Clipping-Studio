@@ -72,3 +72,28 @@ def test_kokoro_with_fake_engine(tmp_path, monkeypatch):
     out = voice.synthesize("Hola chat", tmp_path / "k.wav", voice="kokoro:em_alex")
     assert langs == ["es-419", "es"]
     assert abs(voice.wav_duration(out) - 1.0) < 0.01
+
+
+def test_voice_fx_changes_pitch_and_speed(tmp_path):
+    import shutil
+    import numpy as np
+    import pytest
+    if not shutil.which("ffmpeg"):
+        pytest.skip("sin ffmpeg")
+    from app.services import voice as V
+    sr = 24000
+    t = np.arange(sr * 2) / sr
+    p = tmp_path / "tono.wav"
+    with wave.open(str(p), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr)
+        w.writeframes((np.sin(2 * np.pi * 200 * t) * 0.3 * 32767).astype(np.int16).tobytes())
+    V.apply_fx(p, "caricatura")
+    with wave.open(str(p)) as w:
+        x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(float)
+        rate = w.getframerate()
+    freq = np.argmax(np.abs(np.fft.rfft(x))) * rate / len(x)
+    assert 225 < freq < 255           # tono más agudo (x1.2)
+    assert V.wav_duration(p) < 1.95   # y un poco más rápida
+    assert V.split_fx("kokoro:em_santa@caricatura") == ("kokoro:em_santa", "caricatura")
+    with pytest.raises(V.VoiceUnavailable):
+        V.split_fx("kokoro:em_alex@robot")

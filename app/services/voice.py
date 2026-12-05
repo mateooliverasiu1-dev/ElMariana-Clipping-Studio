@@ -35,6 +35,8 @@ KOKORO_SPANISH = ("em_alex", "ef_dora", "em_santa")
 # "es-419" = español latinoamericano en espeak-ng (seseo: "cielo" sin la z española).
 KOKORO_LANGS = ("es-419", "es")
 COMPARE_VOICES = ("es_MX-claude-high", "kokoro:em_alex", "kokoro:ef_dora", "kokoro:em_santa")
+FUN_VOICES = ("kokoro:em_santa", "kokoro:em_santa@caricatura", "kokoro:em_alex@caricatura", "kokoro:em_alex@chistosa",
+              "kokoro:ef_dora@caricatura", "kokoro:em_santa@chistosa", "kokoro:em_alex@ardilla", "kokoro:em_santa@grave")
 
 _lock = threading.Lock()
 _loaded: dict[str, object] = {}
@@ -133,10 +135,48 @@ def _load(voice: str):
         return _loaded[voice]
 
 
+# Efectos de voz gratis (FFmpeg): "kokoro:em_santa@caricatura".
+# (tono = multiplicador de frecuencia, ritmo = multiplicador de velocidad)
+VOICE_FX = {
+    "caricatura": (1.20, 1.08),   # narrador animado, tipo caricatura
+    "chistosa": (1.32, 1.12),     # más aguda y acelerada
+    "ardilla": (1.55, 1.15),      # exagerada
+    "grave": (0.86, 0.97),        # voz grandota y dramática
+}
+
+
+def split_fx(voice: str) -> tuple[str, str | None]:
+    if "@" in voice:
+        base, fx = voice.split("@", 1)
+        if fx not in VOICE_FX:
+            raise VoiceUnavailable(f"Efecto de voz desconocido: {fx}. Usa uno de: {', '.join(VOICE_FX)}")
+        return base, fx
+    return voice, None
+
+
+def apply_fx(wav: Path, fx: str) -> Path:
+    """Cambia tono y ritmo con FFmpeg (asetrate + atempo) y le da un poco de brillo."""
+    import subprocess
+    pitch, tempo = VOICE_FX[fx]
+    with wave.open(str(wav), "rb") as wf:
+        rate = wf.getframerate()
+    af = (f"asetrate={int(rate * pitch)},aresample={rate},atempo={tempo / pitch:.4f},"
+          "equalizer=f=3500:t=q:w=1.2:g=3,acompressor=threshold=-18dB:ratio=3:attack=5:release=80")
+    tmp = wav.with_suffix(".fx.wav")
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(wav), "-af", af, "-ac", "1", str(tmp)], check=True)
+    tmp.replace(wav)
+    return wav
+
+
 def synthesize(text: str, out_wav: str | Path, voice: str = DEFAULT_VOICE, speed: float = 1.1) -> Path:
-    """Convierte `text` en un WAV. `speed` > 1 habla más rápido (ritmo de Shorts ≈ 1.1)."""
+    """Convierte `text` en un WAV. `speed` > 1 habla más rápido (ritmo de Shorts ≈ 1.1).
+    Un sufijo "@efecto" aplica un efecto de VOICE_FX (por ejemplo "kokoro:em_santa@caricatura")."""
     out_wav = Path(out_wav)
     out_wav.parent.mkdir(parents=True, exist_ok=True)
+    voice, fx = split_fx(voice)
+    if fx:
+        synthesize(text, out_wav, voice, speed)
+        return apply_fx(out_wav, fx)
     if is_kokoro(voice):
         return _synthesize_kokoro(text, out_wav, voice.split(":", 1)[1], speed)
     pv = _load(voice)
@@ -192,6 +232,7 @@ def _synthesize_kokoro(text: str, out_wav: Path, name: str, speed: float) -> Pat
 
 
 def engine_available(voice: str) -> bool:
+    voice = voice.split("@", 1)[0]
     return kokoro_available() if is_kokoro(voice) else piper_available()
 
 
@@ -206,8 +247,34 @@ if __name__ == "__main__":
     ap.add_argument("texto", nargs="*")
     ap.add_argument("--voz", default=DEFAULT_VOICE)
     ap.add_argument("--comparar", action="store_true", help="genera un WAV con cada voz disponible")
+    ap.add_argument("--chistosas", action="store_true", help="prueba las voces con efectos (caricatura, chistosa…)")
     a = ap.parse_args()
     texto = " ".join(a.texto) or "Hola, soy la voz de ElMariana Clipping Studio. ¿Por qué el cielo es azul?"
+    if a.chistosas:
+        import subprocess
+        texto = " ".join(a.texto) or ("En este pueblo, cada persona tiene una sola comida favorita… "
+                                      "Bueno… nadie, excepto yo.")
+        outdir = config.DATA_DIR / "voces_prueba"
+        outdir.mkdir(parents=True, exist_ok=True)
+        hechos = []
+        for n, v in enumerate(FUN_VOICES, 1):
+            out = outdir / f"{n:02d}_{v.split(':', 1)[1].replace('@', '_')}.wav"
+            try:
+                synthesize(texto, out, voice=v)
+                hechos.append(out)
+                print(f"{n}. {v}  ->  {out.name}")
+            except Exception as exc:
+                print(f"{n}. {v}: {exc}")
+        if hechos:
+            lst = outdir / "lista.txt"
+            sil = outdir / "silencio.wav"
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "anullsrc=r=24000:cl=mono", "-t", "1.2", str(sil)], check=True)
+            lst.write_text("".join(f"file '{p.name}'\nfile 'silencio.wav'\n" for p in hechos), encoding="utf-8")
+            todas = outdir / "todas_las_voces.mp3"
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(lst), "-ar", "24000",
+                            "-ac", "1", "-b:a", "128k", str(todas)], check=True)
+            print(f"\nTodas seguidas (en el mismo orden): {todas}")
+        raise SystemExit(0)
     voces = COMPARE_VOICES if a.comparar else (a.voz,)
     for v in voces:
         if not engine_available(v):
