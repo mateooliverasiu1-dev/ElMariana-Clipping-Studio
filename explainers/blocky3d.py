@@ -436,8 +436,12 @@ class Renderer:
             if z < -it.radius:
                 continue
             vis.append((float(np.dot(c, c)), it))
-        vis.sort(key=lambda x: -x[0])
-        for _, it in vis:
+        # paredes, techos y fondos grandes primero; después todo lo demás (calcomanías y personajes encima)
+        back = [v for v in vis if not v[1].shadow and not v[1].decal and v[1].radius > 5]
+        rest = [v for v in vis if not (not v[1].shadow and not v[1].decal and v[1].radius > 5)]
+        back.sort(key=lambda x: -x[0])
+        rest.sort(key=lambda x: -x[0])
+        for _, it in back + rest:
             self.draw_item(d, img, it)
         out = img.reduce(SS)
         if world.glows and lt.night:
