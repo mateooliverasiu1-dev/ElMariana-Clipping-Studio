@@ -348,7 +348,7 @@ def make_music(total, durs):
 class PuebloStory(Story):
     def make_music_with_fx(self, total, durs):
         starts = np.concatenate([[0], np.cumsum(durs)])
-        m = cozy_music(total, durs, tense=[(starts[6], starts[9])], seed=3)
+        m = self.base_music(total, durs, tense=[(starts[6], starts[9])], seed=3)
         i = 6
         words = self.timed_words(i, durs[i])
         off = next((a for w, _, a, _ in words if w.lower().startswith("apagaron")), durs[i] / 2)

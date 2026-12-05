@@ -219,6 +219,47 @@ def write_stereo(path, mono: np.ndarray) -> None:
 
 
 # ------------------------------------------------------------------ video
+MUSIC_DIR = ROOT / "data" / "musica"
+AUDIO_EXT = (".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac", ".mp4", ".mov", ".webm")
+
+
+def find_music(name: str = "historias") -> Path | None:
+    """Canción propia en data/musica/: primero <name>.*, si no, el primer archivo de audio que haya."""
+    if not MUSIC_DIR.is_dir():
+        return None
+    files = sorted(p for p in MUSIC_DIR.iterdir() if p.suffix.lower() in AUDIO_EXT)
+    named = [p for p in files if p.stem.lower() == name]
+    return (named or files or [None])[0]
+
+
+def load_music_file(path, total: float, tense=(), trim_tail: float = 8.0) -> np.ndarray:
+    """Lee una canción (audio o video), la repite con fundido si hace falta y la recorta a `total`.
+    En los tramos `tense` (inicio, fin) la deja apagadita, como si sonara detrás de una pared."""
+    tmp = Path("/tmp") / f"musica_{os.getpid()}.wav"
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(path), "-vn", "-ac", "1", "-ar", str(SR), str(tmp)], check=True)
+    x = read_mono(tmp)
+    tmp.unlink(missing_ok=True)
+    if len(x) > (trim_tail + 20) * SR:
+        x = x[:len(x) - int(trim_tail * SR)]      # sin el final que se desvanece
+    n = int((total + 1) * SR)
+    xf = int(1.0 * SR)
+    out = x.copy()
+    while len(out) < n:
+        ramp = np.linspace(0, 1, xf, dtype=np.float32)
+        out = np.concatenate([out[:-xf], out[-xf:] * (1 - ramp) + x[:xf] * ramp, x[xf:]])
+    out = out[:n].astype(np.float32)
+    if tense:
+        k = 48
+        muffled = np.convolve(out, np.ones(k, np.float32) / k, mode="same") * 0.55
+        w = np.zeros(n, np.float32)
+        for a, b in tense:
+            w[int(a * SR):int(b * SR)] = 1
+        sm = int(0.4 * SR)
+        w = np.convolve(w, np.ones(sm, np.float32) / sm, mode="same")
+        out = out * (1 - w) + muffled * w
+    return out
+
+
 def _only_fx(fn, total, durs):
     """Pista de música vacía (silencio): la canción se agrega después en YouTube."""
     return np.zeros(int((total + 1) * SR), np.float32)
@@ -326,6 +367,7 @@ class Explainer:
         ap.add_argument("modo", nargs="?", default="render", choices=["render", "frames"])
         ap.add_argument("--sin-voz", action="store_true")
         ap.add_argument("--voz", default=None, help=f"por defecto {self.default_voice}")
+        ap.add_argument("--musica", default=None, help="ruta de una canción propia (audio o video) para el fondo")
         ap.add_argument("--sin-musica", action="store_true",
                         help="solo voz y efectos: para ponerle la canción desde la app de YouTube")
         if self.clean_map:
@@ -357,6 +399,13 @@ class Explainer:
         self.render_scenes()
         lst = self.out / "scenes" / "list.txt"
         lst.write_text("".join(f"file '{s[0]}.mp4'\n" for s in self.scenes), encoding="utf-8")
+        if args.musica:
+            self.music_file = Path(args.musica)
+            if not self.music_file.exists():
+                raise SystemExit(f"No encuentro la canción: {args.musica}")
+            if not hasattr(self, "use_music_file"):
+                path = self.music_file
+                self.music_fn = lambda total, durs: load_music_file(path, total)
         if args.sin_musica:
             base_fn = self.music_fn
             self.music_fn = lambda total, durs: _only_fx(base_fn, total, durs)

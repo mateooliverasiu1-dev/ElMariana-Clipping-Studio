@@ -101,6 +101,17 @@ class Story(E.Explainer):
         kw.setdefault("default_voice", VOZ_HISTORIAS)
         super().__init__(slug, wrapped, music_fn, **kw)
         self.words = {}
+        self.music_file = None
+        self.use_music_file = True
+
+    def base_music(self, total, durs, tense=(), seed=1):
+        """Canción de data/musica/ (o --musica); si no hay ninguna, música original generada."""
+        path = self.music_file or E.find_music("historias")
+        if path:
+            print(f"Música: {path.name}", flush=True)
+            return E.load_music_file(path, total, tense)
+        print("Música: original generada (pon tu canción en data/musica/ para usarla)", flush=True)
+        return cozy_music(total, durs, tense=tense, seed=seed)
 
     def _make_fn(self, i):
         def fn(t, dur):
