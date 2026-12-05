@@ -3,7 +3,7 @@
 Personajes de bloques originales, narrados en primera persona por el "diferente".
 Todo se dibuja con explainers/blocky3d.py (CPU, sin Blender).
 
-    python explainers/pueblo_comida.py              -> video con la voz de Alex
+    python explainers/pueblo_comida.py              -> video con la voz de Alex chistosa
     python explainers/pueblo_comida.py frames       -> fotogramas de muestra
     python explainers/pueblo_comida.py --sin-voz    -> solo música y subtítulos
 """

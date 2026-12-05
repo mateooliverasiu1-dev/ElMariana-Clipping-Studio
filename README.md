@@ -98,7 +98,7 @@ python explainers/cielo_azul.py --voz kokoro:em_alex                  # -> cielo
 python explainers/godzilla_24h.py          # -> data/explicativos/godzilla_24h/godzilla_24h_kokoro_em_alex.mp4
 python explainers/comedia_24h.py homer     # -> data/explicativos/homer_24h/homer_24h_kokoro_em_alex.mp4
 python explainers/comedia_24h.py --todos   # los 15, uno tras otro
-python explainers/pueblo_comida.py         # historia 3D -> data/explicativos/pueblo_comida/pueblo_comida_kokoro_em_alex.mp4
+python explainers/pueblo_comida.py         # historia 3D (voz Alex chistosa) -> data/explicativos/pueblo_comida/pueblo_comida_kokoro_em_alex_chistosa.mp4
 python -m app.services.voice --chistosas   # 8 voces con efectos -> data/voces_prueba/todas_las_voces.mp3
 python explainers/pueblo_comida.py --voz kokoro:em_santa@caricatura   # cualquier video con otra voz
 ```

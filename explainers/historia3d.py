@@ -19,6 +19,7 @@ import engine as E
 from engine import FPS, H, W, YELLOW, font
 
 _ACTIVE = None
+VOZ_HISTORIAS = "kokoro:em_alex@chistosa"   # voz elegida para las historias 3D
 
 
 def clean(text: str) -> str:
@@ -97,6 +98,7 @@ class Story(E.Explainer):
         for i, (name, fn, cap) in enumerate(scenes):
             base = round(max(2.0, 0.36 * len(cap.split()) + E.VOICE_LEAD + E.VOICE_TAIL), 2)
             wrapped.append((name, self._make_fn(i), base, clean(cap)))
+        kw.setdefault("default_voice", VOZ_HISTORIAS)
         super().__init__(slug, wrapped, music_fn, **kw)
         self.words = {}
 

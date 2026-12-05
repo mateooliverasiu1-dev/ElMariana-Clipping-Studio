@@ -252,7 +252,7 @@ class Explainer:
 
     def prepare_voice(self, voice_name: str) -> list[str]:
         from app.services import voice as V
-        work = self.out / "voz" / voice_name.replace(":", "_")
+        work = self.out / "voz" / voice_name.replace(":", "_").replace("@", "_")
         work.mkdir(parents=True, exist_ok=True)
         wavs = []
         for i, (name, _, base, text) in enumerate(self.scenes):
@@ -355,7 +355,7 @@ class Explainer:
         silent = self.out / "silent.mp4"
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy",
                         str(silent)], check=True)
-        suffix = "sin_voz" if args.sin_voz else voice_name.replace(":", "_")
+        suffix = "sin_voz" if args.sin_voz else voice_name.replace(":", "_").replace("@", "_")
         if ACTIVE_CLEAN:
             suffix += "_limpio"
         final = self.out / f"{self.slug}_{suffix}.mp4"
