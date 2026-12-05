@@ -174,3 +174,79 @@ class Story(E.Explainer):
 def _render_one(i):
     _ACTIVE.render_scene(i, None)
     return _ACTIVE.scenes[i][0]
+
+
+# ------------------------------------------------------------------ música "acogedora" original
+def cozy_music(total, durs=None, tense=(), seed=1, bpm=86):
+    """Música suave para historias: marimba + cajita musical + colchón, sin bajos ni batería.
+    `tense`: lista de (inicio, fin) en segundos donde cambia a modo suspenso (menor, lento)."""
+    sr = E.SR
+    n = int((total + 1) * sr)
+    out = np.zeros(n, np.float32)
+    rng = np.random.default_rng(seed)
+    beat = 60 / bpm
+
+    def add(at, sig):
+        s0 = int(at * sr)
+        if 0 <= s0 < n:
+            seg = out[s0:s0 + len(sig)]
+            seg += sig[:len(seg)]
+
+    def marimba(f, dur=0.6, g=0.16):
+        tt = np.arange(int(dur * sr)) / sr
+        env = (1 - np.exp(-tt * 400)) * np.exp(-tt * 6.5)
+        return (g * env * (np.sin(2 * np.pi * f * tt) + 0.28 * np.sin(2 * np.pi * 4 * f * tt) * np.exp(-tt * 20))).astype(np.float32)
+
+    def musicbox(f, dur=1.2, g=0.07):
+        tt = np.arange(int(dur * sr)) / sr
+        env = (1 - np.exp(-tt * 900)) * np.exp(-tt * 3.2)
+        vib = 1 + 0.003 * np.sin(2 * np.pi * 5 * tt)
+        return (g * env * (np.sin(2 * np.pi * f * vib * tt) + 0.18 * np.sin(2 * np.pi * 3 * f * tt))).astype(np.float32)
+
+    def pad(freqs, dur, g=0.03):
+        tt = np.arange(int(dur * sr)) / sr
+        env = np.minimum(1, tt / 0.6) * np.minimum(1, (dur - tt) / 0.6)
+        x = sum(np.sin(2 * np.pi * f * tt + k) for k, f in enumerate(freqs))
+        return (g * env * x * (1 + 0.15 * np.sin(2 * np.pi * 0.3 * tt))).astype(np.float32)
+
+    def snap(g=0.025):
+        L = int(0.04 * sr)
+        tt = np.arange(L) / sr
+        return (g * rng.standard_normal(L) * np.exp(-tt * 120)).astype(np.float32)
+
+    def in_tense(t):
+        return any(a <= t < b for a, b in tense)
+
+    # F mayor: I - vi - IV - V (notas MIDI, sin graves)
+    prog = [[65, 69, 72], [62, 65, 69], [58, 62, 65], [60, 64, 67]]
+    pent = [72, 74, 77, 79, 81, 84]
+    motif = [rng.integers(0, 6) for _ in range(8)]
+    motif2 = [min(5, max(0, m + rng.integers(-1, 2))) for m in motif]
+    bar = 4 * beat
+    t, k = 0.0, 0
+    while t < total:
+        chord = prog[(k // 1) % 4]
+        if in_tense(t):
+            # suspenso: re menor, notas sueltas de cajita y un "tic-tac"
+            add(t, pad([E.note(62), E.note(65), E.note(69)], bar + 0.6, 0.026))
+            for b in range(4):
+                add(t + b * beat, snap(0.018))
+                if rng.random() < 0.45:
+                    add(t + b * beat + beat / 2, musicbox(E.note(int(rng.choice([74, 77, 81, 82, 86]))), 1.6, 0.06))
+        else:
+            add(t, pad([E.note(m) for m in chord], bar + 0.6, 0.022))
+            phrase = motif if (k // 2) % 4 != 2 else motif2
+            for i in range(8):
+                at = t + i * beat / 2
+                if i % 2 == 0 or rng.random() < 0.55:
+                    note = pent[phrase[i]] if i % 2 == 0 else pent[min(5, phrase[i] + 1)]
+                    add(at, marimba(E.note(note - 12)))
+                if i in (2, 6):
+                    add(at, snap())
+            add(t, marimba(E.note(chord[0]), 0.9, 0.12))
+            add(t + 2 * beat, marimba(E.note(chord[1]), 0.9, 0.1))
+            if k % 2 == 1:
+                add(t + 3 * beat, musicbox(E.note(pent[motif[k % 8]] + 12)))
+        t += bar
+        k += 1
+    return out

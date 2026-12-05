@@ -24,7 +24,7 @@ import engine as E  # noqa: E402
 from blocky3d import (DIA, MIEDO, NOCHE, SKINS, TARDE, Camera, Char, Item, Renderer, T, World, box_mesh,  # noqa: E402
                       bunting, cam_lerp, char_items, cyl_mesh, flat, food, handheld, hill, house, lamp,
                       restaurant, string_lights, tile_ground, tree)
-from historia3d import Story  # noqa: E402
+from historia3d import Story, cozy_music  # noqa: E402
 
 ease = E.ease
 REST = [(-16, "TACOS", (242, 222, 190), (232, 96, 40), "taco", (240, 196, 80)),
@@ -347,7 +347,8 @@ def make_music(total, durs):
 
 class PuebloStory(Story):
     def make_music_with_fx(self, total, durs):
-        m = make_music(total, durs)
+        starts = np.concatenate([[0], np.cumsum(durs)])
+        m = cozy_music(total, durs, tense=[(starts[6], starts[9])], seed=3)
         i = 6
         words = self.timed_words(i, durs[i])
         off = next((a for w, _, a, _ in words if w.lower().startswith("apagaron")), durs[i] / 2)
