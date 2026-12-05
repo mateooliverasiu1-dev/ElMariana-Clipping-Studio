@@ -646,6 +646,8 @@ def pose(c: Char, t: float) -> dict:
     elif a == "jump":
         j = abs(s(tt * 5.0))
         p.update(bob=0.9 * j, rollL=-1.2 * j - 0.3, rollR=1.2 * j + 0.3, legL=-0.3 * j, legR=0.3 * j)
+    elif a == "lie":
+        p.update(lean=-1.52, bob=1.9 + 0.03 * s(tt * 1.5), armL=0.1, armR=0.1)
     elif a == "sit":
         p.update(legL=1.5, legR=1.5, armL=0.5, armR=0.5, bob=-1.0 + 0.02 * s(tt * 2), tilt=0.03 * s(tt))
     elif a == "bow":

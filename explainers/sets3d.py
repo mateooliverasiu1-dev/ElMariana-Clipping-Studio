@@ -197,9 +197,10 @@ def smoke(x, y, z, t, n=10, color=(120, 120, 128)) -> list:
     return out
 
 
-def dog_items(x, z, yaw, t, color=(200, 150, 90), anim="idle", sit=False) -> list:
+def dog_items(x, z, yaw, t, color=(200, 150, 90), anim="idle", sit=False, scale=0.72) -> list:
     """Perro de bloques original."""
-    b = T(x, 0, z, yaw=yaw)
+    from blocky3d import Tf
+    b = T(x, 0, z, yaw=yaw) * Tf(np.eye(3) * scale)
     wag = 0.6 * math.sin(t * 12)
     step = math.sin(t * 8) * (0.4 if anim == "walk" else 0)
     dark = tuple(int(c * 0.75) for c in color)
