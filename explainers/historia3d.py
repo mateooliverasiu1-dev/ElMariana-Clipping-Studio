@@ -439,3 +439,77 @@ def extra(rng, x, z, yaw=0.0, **kw):
              face=rng.choice(["smile", "neutral", "happy"]), anim="idle", phase=rng.uniform(0, 6), speed=rng.uniform(0.85, 1.15))
     d.update(kw)
     return Char(x, z, yaw=yaw, **d)
+
+
+# ------------------------------------------------------------------ armado rápido de un video de la serie
+SFX_NOMBRES = {"whoosh": "zumbido", "slam": "portazo", "knock": "tres golpes", "sting": "golpe de tensión", "boom": "golpe grave",
+               "heartbeat": "latido", "riser": "subida de tensión", "glitch": "falla digital", "click": "clic",
+               "ding": "campanita", "steps": "pasos", "crowd": "murmullo de gente"}
+
+
+def serie(slug, scenes, desc, titulo, genero, tense=None, title=None, sfx=(), seed=1, argv=None):
+    """scenes: [(nombre, fn, narración con *)]; desc: [(toma y cámara, luz)] una por escena;
+    tense: (escena_inicio, escena_fin) donde la música suena apagada; title: texto final con * (va en la última escena)."""
+    import sys as _sys
+    args = list(_sys.argv[1:] if argv is None else argv)
+    st = Story(slug, scenes, None, preview_times=[(i, 1.2) for i in range(len(scenes))] + [(i, 3.0) for i in range(len(scenes))])
+
+    def music(total, durs):
+        starts = np.concatenate([[0], np.cumsum(durs)])
+        tr = [(starts[tense[0]], starts[tense[1] + 1])] if tense else []
+        return st.base_music(total, durs, tense=tr, seed=seed)
+    st.music_fn = music
+    last = len(scenes) - 1
+    if title:
+        st.titles[last] = (title, 0.0)
+        st.no_captions.add(last)
+    st.sfx_events += list(sfx)
+    if args[:1] == ["storyboard"]:
+        write_storyboard(slug, scenes, desc, titulo, genero, title, sfx, tense)
+        return st
+    st.run(args)
+    return st
+
+
+def write_storyboard(slug, scenes, desc, titulo, genero, title, sfx, tense):
+    from pathlib import Path as _P
+    root = _P(__file__).resolve().parent.parent / "storyboards"
+    root.mkdir(exist_ok=True)
+    total = 0.0
+    rows = []
+    for i, (name, _fn, cap) in enumerate(scenes):
+        n = len(cap.split())
+        d = round(max(2.0, 0.36 * n + 0.55), 1)
+        hl = ", ".join(w.strip("*¿¡,.…'\"!?") for w in cap.split() if "*" in w) or "—"
+        fx = "; ".join(f"{SFX_NOMBRES.get(k, k)} ({'en «' + str(w) + '»' if isinstance(w, str) else f'{w:.1f} s'})"
+                       for (j, w, k, _g) in sfx if j == i) or "zumbido de corte"
+        cam, luz = desc[i]
+        rows.append(f"| {i + 1} | {total:.1f}–{total + d:.1f} s | {cap.replace('*', '')} | **{hl}** | {cam} | {luz} | {fx} |")
+        total += d
+    prompts = "\n".join(f"{i + 1}. *Vertical 9:16, blocky Roblox-style 3D animation, original characters. {desc[i][0]} Lighting: {desc[i][1]}.*"
+                        for i in range(len(scenes)))
+    tens = f"apagada de la toma {tense[0] + 1} a la {tense[1] + 1} (suspenso)" if tense else "normal"
+    md = f"""# {titulo}
+
+**Género:** {genero} · **Formato:** 9:16, 30 fps · **Duración:** ~{total:.0f} s (se ajusta a la voz real)
+**Voz:** Kokoro `em_alex@chistosa`, español latino · **Música:** tu canción (`data/musica/historias.*`), {tens}
+**Código:** `explainers/{slug}.py` · Protagonista fijo de la serie: sudadera roja, gorra turquesa.
+
+## Storyboard
+
+| # | Tiempo aprox. | Narración | Resaltar | Toma y cámara | Luz y ambiente | Sonido |
+|---|---|---|---|---|---|---|
+""" + "\n".join(rows) + f"""
+
+**Texto final:** {title.replace('*', '') if title else '—'} (palabra clave en amarillo, entra con salto y temblor).
+
+## Edición
+- Cortes secos con un zumbido en cada cambio de toma y un cambio visual cada 2 a 4 s.
+- Subtítulos de una palabra a la vez al centro. Las palabras clave van en amarillo, 20 % más grandes y con zoom de impacto.
+- Cámara siempre en movimiento (acercamientos, travellings, grúa) con un ligero temblor de cámara en mano.
+
+## Prompts por toma (por si usas otra herramienta 3D)
+{prompts}
+"""
+    (root / f"{slug}.md").write_text(md, encoding="utf-8")
+    print("Storyboard:", root / f"{slug}.md")

@@ -515,6 +515,36 @@ def face_tex(kind: str, glasses: bool = False) -> Image.Image:
             d.ellipse([x - 18, ey - 6, x + 18, ey + 30], fill=ink)
         d.rectangle([170, 360, 342, 430], fill=red, outline=ink, width=12)
         d.ellipse([300, 420, 330, 480], fill=(150, 210, 255, 255))
+    elif kind == "redeyes":
+        for x in ex:
+            d.ellipse([x - 40, ey - 34, x + 40, ey + 34], fill=(255, 255, 255, 255), outline=(200, 20, 20, 255), width=8)
+            d.ellipse([x - 16, ey - 16, x + 16, ey + 16], fill=(210, 20, 20, 255))
+            d.line([x - 40, ey - 4, x - 20, ey + 6], fill=(220, 40, 40, 255), width=5)
+        d.line([196, 400, 316, 396], fill=ink, width=16)
+    elif kind == "robot":
+        for x in ex:
+            d.rectangle([x - 44, ey - 26, x + 44, ey + 26], fill=(60, 230, 255, 255), outline=ink, width=8)
+        for k in range(5):
+            d.rectangle([180 + k * 32, 370, 200 + k * 32, 420], fill=(60, 230, 255, 255))
+    elif kind == "sleep":
+        for x in ex:
+            d.arc([x - 40, ey - 10, x + 40, ey + 30], 20, 160, fill=ink, width=lw)
+        d.ellipse([236, 380, 276, 420], fill=ink)
+    elif kind == "cry":
+        for x in ex:
+            d.arc([x - 44, ey - 10, x + 44, ey + 40], 200, 340, fill=ink, width=lw)
+            d.rectangle([x - 14, ey + 30, x + 14, ey + 200], fill=(90, 170, 255, 220))
+        d.chord([180, 380, 332, 480], 180, 360, fill=red, outline=ink, width=10)
+    elif kind == "evil":
+        for x, sgn in zip(ex, (1, -1)):
+            d.ellipse([x - 22, ey - 10, x + 22, ey + 30], fill=ink)
+            d.line([x - 48, ey - 50 - 24 * sgn, x + 48, ey - 50 + 24 * sgn], fill=ink, width=20)
+        d.arc([140, 280, 372, 460], 20, 160, fill=ink, width=lw)
+    elif kind == "dog":
+        for x in (190, 322):
+            d.ellipse([x - 26, ey - 30, x + 26, ey + 30], fill=ink)
+        d.ellipse([216, 320, 296, 380], fill=ink)
+        d.arc([196, 360, 316, 450], 20, 160, fill=ink, width=14)
     else:  # neutral
         for x in ex:
             d.ellipse([x - 22, ey - 30, x + 22, ey + 30], fill=ink)
@@ -616,6 +646,19 @@ def pose(c: Char, t: float) -> dict:
     elif a == "jump":
         j = abs(s(tt * 5.0))
         p.update(bob=0.9 * j, rollL=-1.2 * j - 0.3, rollR=1.2 * j + 0.3, legL=-0.3 * j, legR=0.3 * j)
+    elif a == "sit":
+        p.update(legL=1.5, legR=1.5, armL=0.5, armR=0.5, bob=-1.0 + 0.02 * s(tt * 2), tilt=0.03 * s(tt))
+    elif a == "bow":
+        p.update(lean=0.55, armL=0.1, armR=0.1, bob=-0.1)
+    elif a == "type":
+        p.update(armL=1.2 + 0.15 * s(tt * 18), armR=1.2 - 0.15 * s(tt * 18), bob=-1.0, legL=1.5, legR=1.5)
+    elif a == "clap":
+        p.update(armL=1.3, armR=1.3, rollL=0.45 + 0.35 * s(tt * 16), rollR=-0.45 - 0.35 * s(tt * 16), bob=0.03 * s(tt * 8))
+    elif a == "run":
+        w = s(tt * 11.0)
+        p.update(legL=0.95 * w, legR=-0.95 * w, armL=-0.9 * w, armR=0.9 * w, bob=0.14 * abs(w), lean=0.18)
+    elif a == "give":
+        p.update(armR=1.45, bob=0.03 * s(tt * 2.2))
     elif a == "zombie":
         w = s(tt * 3.2)
         p.update(armL=1.5, armR=1.5, legL=0.3 * w, legR=-0.3 * w, bob=0.05 * abs(w), tilt=0.12 * s(tt * 1.6), lean=0.1)
