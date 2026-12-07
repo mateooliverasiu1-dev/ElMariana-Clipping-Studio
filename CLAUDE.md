@@ -43,6 +43,20 @@ python -m studio.sfx                 # genera la biblioteca de SFX si no existe
 6. Entrega: `SendUserFile` con el mp4 (y/o sube a Drive con create_file usando referencia
    `sha256:<hash>:<ruta>`). Resume en 3–5 líneas qué hiciste y ofrece ajustes.
 
+## Videos largos de proceso (varios clips, tutoriales de 10–30 min)
+1. Revisa el orden (nombres + hoja de fotogramas de cada clip). Si ya están en orden, respétalo.
+2. Une los clips re-codificando (pueden tener distinto audio): ffmpeg `concat` filter con
+   `fps=30,setsar=1` y `aresample=48000` por entrada → `input/<nombre>_completo.mp4`.
+3. Transcribe el archivo unido (en segundo plano; ~1 min por cada 5 min de video).
+4. Escoge a mano las explicaciones que valen la pena (tips, pasos, momentos graciosos) y guárdalas
+   en `work/<nombre>/keep.json` como `[[inicio, fin], ...]` (busca frases en transcript.json).
+   Lo repetitivo ("relleno, relleno…", "espero que lo vean") NO va en keep.
+5. `python -m studio.autoplan input/<nombre>.mp4 --keep work/<nombre>/keep.json --target-speed 10 --max-speed 16`
+   → `cuts_keep.json`: keep a x1, la acción entre medias como UN timelapse por hueco, lo quieto fuera.
+6. edit.json: pon un gancho al inicio (resultado final, sin solapar tiempos con otro tramo), letreros
+   "PASO N", música `ukulele_feliz` con ducking, `fast_db: -40`, `swoosh_fast` suave al entrar a cada
+   timelapse, y SFX con intención en los momentos clave. Objetivo: ~1/3 de la duración original.
+
 ## Reglas
 - Solo material propio o con permiso (ver skill copyright-guard). Nunca publicar sin aprobación.
 - Los videos (`input/`, `work/`, `output/`) no se suben a git.

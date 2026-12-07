@@ -21,8 +21,9 @@ aunque haya cortes o segmentos reordenados. Un evento que cae en una parte corta
 
   // ---- cortes: segmentos que se conservan, EN EL ORDEN en que aparecerán
   //      (se puede poner un momento posterior primero como gancho)
-  "cuts": [[42.0, 44.5], [10.2, 55.0]],
-  "remove_silences": {"min_gap": 0.45, "pad": 0.12},   // jump-cuts automáticos en pausas
+  "cuts": [[42.0, 44.5], [10.2, 55.0], [55.0, 120.0, 8]],   // 3er valor opcional = velocidad (8 = cámara rápida x8)
+  "remove_silences": {"min_gap": 0.45, "pad": 0.12},   // jump-cuts automáticos en pausas (no toca tramos rápidos)
+  "fast_label": true,              // muestra "x8 ▶▶" arriba a la derecha en la cámara rápida
 
   // ---- subtítulos palabra por palabra
   "subtitles": {
@@ -54,9 +55,11 @@ aunque haya cortes o segmentos reordenados. Un evento que cae en una parte corta
   // type: shake | flash (rgb opcional) | bw | vignette | red_tint
 
   // ---- música de fondo (archivo tuyo con derechos), baja sola cuando hablan
-  "music": {"file": "assets/music/tema.mp3", "db": -20, "duck": true, "duck_db": -8},
+  "music": {"file": "assets/music/ukulele_feliz.wav", "db": -10, "duck": true, "duck_db": -14},
+  //   temas propios generados por código: ukulele_feliz, lofi_suave (python -m studio.music)
+  //   la música sube sola en los timelapses y baja cuando hablan
 
-  "audio": {"loudness": -14, "voice_db": 0},
+  "audio": {"loudness": -14, "voice_db": 0, "fast_db": -40},   // fast_db: volumen del audio original en cámara rápida
   "progress_bar": {"color": "#FFE600", "height": 10}
 }
 ```

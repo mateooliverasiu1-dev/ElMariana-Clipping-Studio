@@ -93,19 +93,25 @@ class Seg:
     b: float          # fin en el original
     n: int            # frames en la salida
     out0: float       # inicio en la salida
+    speed: float = 1.0  # >1 = cámara rápida
+
+
+def parse_cut(c) -> tuple[float, float, float]:
+    if isinstance(c, dict):
+        return float(c["a"]), float(c["b"]), float(c.get("speed", 1.0))
+    return float(c[0]), float(c[1]), float(c[2]) if len(c) > 2 else 1.0
 
 
 class Timeline:
-    def __init__(self, cuts: list[tuple[float, float]], fps: float):
+    def __init__(self, cuts: list[tuple[float, float, float]], fps: float):
         self.fps = fps
         self.segs: list[Seg] = []
-        out = 0.0
         frames = 0
-        for a, b in cuts:
-            n = int(round((b - a) * fps))
+        for a, b, sp in cuts:
+            n = int(round((b - a) / sp * fps))
             if n <= 0:
                 continue
-            self.segs.append(Seg(a, a + n / fps, n, frames / fps))
+            self.segs.append(Seg(a, a + n * sp / fps, n, frames / fps, sp))
             frames += n
         self.total_frames = frames
         self.duration = frames / fps
@@ -113,8 +119,14 @@ class Timeline:
     def to_out(self, t: float) -> float | None:
         for s in self.segs:
             if s.a - 1e-6 <= t < s.b:
-                return s.out0 + (t - s.a)
+                return s.out0 + (t - s.a) / s.speed
         return None
+
+    def speed_at(self, t: float) -> float:
+        for s in self.segs:
+            if s.a - 1e-6 <= t < s.b:
+                return s.speed
+        return 1.0
 
     def seg_index(self, t: float) -> int:
         for i, s in enumerate(self.segs):
@@ -125,28 +137,31 @@ class Timeline:
     def to_src(self, t_out: float) -> float:
         for s in self.segs:
             if t_out < s.out0 + s.n / self.fps:
-                return s.a + (t_out - s.out0)
+                return s.a + (t_out - s.out0) * s.speed
         return self.segs[-1].b
 
 
-def build_cuts(plan: dict, info: dict, words: list[dict]) -> list[tuple[float, float]]:
+def build_cuts(plan: dict, info: dict, words: list[dict]) -> list[tuple[float, float, float]]:
     dur = info["duration"]
-    cuts = [(float(a), float(b)) for a, b in plan.get("cuts") or [[0, dur]]]
-    cuts = [(max(0.0, a), min(dur, b)) for a, b in cuts if b > a]
+    cuts = [parse_cut(c) for c in (plan.get("cuts") or [[0, dur]])]
+    cuts = [(max(0.0, a), min(dur, b), sp) for a, b, sp in cuts if b > a]
     rs = plan.get("remove_silences")
     if rs and words:
         min_gap = float(rs.get("min_gap", 0.5))
         pad = float(rs.get("pad", 0.12))
         new = []
-        for a, b in cuts:
+        for a, b, sp in cuts:
+            if sp != 1.0:          # la cámara rápida no se recorta
+                new.append((a, b, sp))
+                continue
             ws = [w for w in words if w["start"] >= a and w["end"] <= b]
             cur = a
             for w1, w2 in zip(ws, ws[1:]):
                 if w2["start"] - w1["end"] > min_gap:
-                    new.append((cur, w1["end"] + pad))
+                    new.append((cur, w1["end"] + pad, 1.0))
                     cur = w2["start"] - pad
-            new.append((cur, b))
-        cuts = [(a, b) for a, b in new if b - a > 0.08]
+            new.append((cur, b, 1.0))
+        cuts = [(a, b, sp) for a, b, sp in new if b - a > 0.08]
     return cuts
 
 
@@ -266,15 +281,17 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         if any(a <= w["start"] < b for a, b in hidden):
             continue
         s = tl.to_out(w["start"])
-        if s is None:
+        if s is None or tl.speed_at(w["start"]) > 1.3:
             continue
-        e = tl.to_out(max(w["start"] + 0.01, w["end"] - 0.01))
-        e = (e + 0.01) if e is not None else s + 0.3
+        sg = tl.segs[tl.seg_index(w["start"])]  # el fin se mide dentro del MISMO tramo
+        e = sg.out0 + (min(w["end"], sg.b) - sg.a) / sg.speed + 0.01
         em = next((x for x in emph if x["word"] == norm_word(text) and (x["t"] is None or abs(x["t"] - w["start"]) < 0.3)), None)
         shown = text.upper() if cfg["uppercase"] else text
         if sub.get("strip_punctuation", True):
             shown = re.sub(r"[.,;:]+$", "", shown)
         out_words.append({"text": ass_escape(shown), "s": s, "e": max(e, s + 0.08), "raw": text, "em": em, "seg": tl.seg_index(w["start"])})
+
+    out_words.sort(key=lambda x: x["s"])  # orden del video final (por si hay tramos reordenados)
 
     # ---- agrupar en bloques cortos
     groups: list[list[dict]] = []
@@ -339,6 +356,24 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             f"Dialogue: 2,{ass_time(s)},{ass_time(s + d)},Title,,0,0,0,,"
             f"{{\\an5\\pos({W // 2},{int(ty)})\\fs{fs}\\c{col}\\3c{box}\\frz{rot}{anim}\\fad(0,150)}}{txt}"
         )
+    # ---- indicador de cámara rápida
+    fl = plan.get("fast_label", True)
+    if fl:
+        fl = fl if isinstance(fl, dict) else {}
+        runs = []
+        for sg in tl.segs:
+            if sg.speed >= 1.5:
+                if runs and runs[-1][2] == sg.speed and abs(runs[-1][1] - sg.out0) < 1e-3:
+                    runs[-1][1] = sg.out0 + sg.n / tl.fps
+                else:
+                    runs.append([sg.out0, sg.out0 + sg.n / tl.fps, sg.speed])
+        for r0, r1, spd in runs:
+            d = r1 - r0
+            if d >= 1.0:
+                lab = fl.get("text", "x{speed} \u25B6\u25B6").format(speed=f"{spd:g}")
+                fs = int(fl.get("size", 64) * scale)
+                ev.append(f"Dialogue: 3,{ass_time(r0)},{ass_time(r1)},Title,,0,0,0,,"
+                          f"{{\\an9\\pos({int(W - 40 * scale)},{int(40 * scale)})\\fs{fs}\\c&H00FFFFFF&\\3c{ass_color(fl.get('box', '#000000'), 90)}\\fad(120,120)}}{lab}")
     return head + "\n".join(ev) + "\n"
 
 
@@ -501,11 +536,13 @@ class Layout:
 
 
 # ============================================================== audio
-def read_audio(src: Path, a: float, dur: float, has_audio: bool) -> np.ndarray:
+def read_audio(src: Path, a: float, dur: float, has_audio: bool, speed: float = 1.0) -> np.ndarray:
+    """dur = duración en la SALIDA; con speed>1 se lee dur*speed del original y se acelera."""
     n = int(round(dur * SR))
     if not has_audio:
         return np.zeros((n, 2), np.float32)
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{a:.4f}", "-t", f"{dur:.4f}", "-i", str(src),
+    af = ["-af", f"atempo={min(speed, 100):.4f}"] if speed != 1.0 else []
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{a:.4f}", "-t", f"{dur * speed:.4f}", "-i", str(src), *af,
                           "-ac", "2", "-ar", str(SR), "-f", "f32le", "-"], capture_output=True, check=True).stdout
     x = np.frombuffer(raw, np.float32).reshape(-1, 2)
     if len(x) < n:
@@ -524,8 +561,9 @@ def build_audio(plan: dict, src: Path, info: dict, tl: Timeline, words: list[dic
     out = np.zeros((total, 2), np.float32)
     xf = int(0.008 * SR)
     voice_gain = 10 ** (float(plan.get("audio", {}).get("voice_db", 0)) / 20)
+    fast_gain = 10 ** (float(plan.get("audio", {}).get("fast_db", -10)) / 20)
     for s in tl.segs:
-        x = read_audio(src, s.a, s.n / tl.fps, info["has_audio"]) * voice_gain
+        x = read_audio(src, s.a, s.n / tl.fps, info["has_audio"], s.speed) * (voice_gain if s.speed == 1.0 else fast_gain)
         if len(x) > 2 * xf:
             x[:xf] *= np.linspace(0, 1, xf)[:, None]
             x[-xf:] *= np.linspace(1, 0, xf)[:, None]
@@ -547,7 +585,7 @@ def build_audio(plan: dict, src: Path, info: dict, tl: Timeline, words: list[dic
                 speech = np.zeros(total, np.float32)
                 for w in words:
                     s = tl.to_out(w["start"])
-                    if s is not None:
+                    if s is not None and tl.speed_at(w["start"]) <= 1.3:
                         speech[int(s * SR):int((s + (w["end"] - w["start"]) + 0.15) * SR)] = 1
                 k = int(0.25 * SR)
                 speech = np.convolve(speech, np.ones(k) / k, mode="same")
@@ -645,8 +683,8 @@ def render(plan_path: Path, preview=False, out_override: Path | None = None) -> 
     try:
         for seg in tl.segs:
             xs = faces.smooth_x(seg, fps) if (layout.mode == "crop" and lcfg.get("x", "auto") == "auto") else np.full(seg.n, float(lcfg.get("x", 0.5)) if lcfg.get("x") != "auto" else 0.5)
-            dec = subprocess.Popen(["ffmpeg", "-v", "error", "-ss", f"{seg.a:.4f}", "-t", f"{seg.n / fps + 0.5:.4f}", "-i", str(src),
-                                    "-vf", f"fps={fps:g},scale={dw}:{dh}:flags=lanczos", "-frames:v", str(seg.n), "-an", "-f", "rawvideo", "-pix_fmt", "bgr24", "-"],
+            dec = subprocess.Popen(["ffmpeg", "-v", "error", "-ss", f"{seg.a:.4f}", "-t", f"{seg.n * seg.speed / fps + 0.5:.4f}", "-i", str(src),
+                                    "-vf", f"setpts=(PTS-STARTPTS)/{seg.speed:.4f},fps={fps:g},scale={dw}:{dh}:flags=lanczos", "-frames:v", str(seg.n), "-an", "-f", "rawvideo", "-pix_fmt", "bgr24", "-"],
                                    stdout=subprocess.PIPE)
             last = None
             for i in range(seg.n):
