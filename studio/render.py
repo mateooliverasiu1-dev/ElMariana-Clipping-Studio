@@ -233,7 +233,7 @@ def build_ass(plan: dict, words: list[dict], tl: Timeline, W: int, H: int, layou
     sub = sub if isinstance(sub, dict) else {}
     cfg = dict(SUB_PRESETS.get(sub.get("style", "pop_amarillo"), SUB_PRESETS["pop_amarillo"]))
     cfg.update({k: v for k, v in sub.items() if k in cfg})
-    scale = H / 1920
+    scale = min(W, H) / 1080
     size = int(cfg["size"] * scale)
     default_y = {"split": plan.get("layout", {}).get("ratio", 0.42)}.get(layout_mode, 0.70)
     y = float(sub.get("y", default_y)) * H
@@ -504,8 +504,9 @@ class Layout:
             else:
                 canvas = np.zeros((H, W, 3), np.uint8)
             fs = float(self.cfg.get("fg_scale", 1.0))
-            fw = int(W * fs)
-            fh = int(fw * frame.shape[0] / frame.shape[1])
+            k = min(W / frame.shape[1], H / frame.shape[0]) * fs
+            fw = int(round(frame.shape[1] * k / 2) * 2)
+            fh = int(round(frame.shape[0] * k / 2) * 2)
             fg = cv2.resize(frame, (fw, fh), interpolation=cv2.INTER_AREA if frame.shape[1] > fw else cv2.INTER_CUBIC)
             cyp = int(float(self.cfg.get("y", 0.5)) * H - fh / 2)
             cxp = (W - fw) // 2
@@ -630,7 +631,9 @@ def render(plan_path: Path, preview=False, out_override: Path | None = None) -> 
         words = json.loads(rel(tr, base).read_text())["words"]
 
     fps = float(plan.get("fps", 30))
-    W, H = (540, 960) if preview else tuple(plan.get("size", [1080, 1920]))
+    W, H = tuple(plan.get("size", [1080, 1920]))
+    if preview:
+        W, H = W // 2, H // 2
     cuts = build_cuts(plan, info, words)
     tl = Timeline(cuts, fps)
     if tl.total_frames == 0:
@@ -671,7 +674,7 @@ def render(plan_path: Path, preview=False, out_override: Path | None = None) -> 
            "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", f"{fps:g}", "-i", "-",
            "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", str(audio_path),
            "-vf", vf, "-af", f"loudnorm=I={lufs}:TP=-1.5:LRA=11,aresample={SR}",
-           "-c:v", "libx264", "-preset", "veryfast" if preview else "medium", "-crf", "26" if preview else "18",
+           "-c:v", "libx264", "-preset", "veryfast" if preview else "medium", "-crf", "26" if preview else str(plan.get("crf", 18)),
            "-profile:v", "high", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
            "-r", f"{fps:g}", "-shortest", str(out)]
     encp = subprocess.Popen(enc, stdin=subprocess.PIPE)
