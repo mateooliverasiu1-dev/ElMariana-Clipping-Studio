@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comité de Aero Manufactureras Scrompi</title>
+<meta name="claude:search" content="Sitio del Comité de Aero Manufactureras Scrompi (C.A.M.S), un proyecto escolar de manufactureras que construyen planeadores, aviones RC, drones, carros RC y cohetes. Tiene un hangar 3D interactivo con modelos que se giran con el mouse, el registro de manufactureras miembro con sus fundadores, y los requisitos con un generador de solicitud de ingreso por correo. Estilo militar minimalista en negro, plata y cobre oscuro.">
+<meta name="description" content="Comité de Aero Manufactureras Scrompi: planeadores, aviones RC, drones, carros RC y misiles RC. Conoce a las manufactureras y solicita tu ingreso.">
+<meta name="theme-color" content="#0a0a0b">
+<link rel="icon" href="assets/img/cams-icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Saira+Condensed:wght@500;600;700&family=Saira:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="gSil" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#eef0f3"/><stop offset=".55" stop-color="#9ea3aa"/><stop offset="1" stop-color="#d9dce0"/>
+    </linearGradient>
+    <linearGradient id="gCop" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#d08a58"/><stop offset="1" stop-color="#7a3f22"/>
+    </linearGradient>
+    <symbol id="emblem" viewBox="0 0 64 64">
+      <circle cx="32" cy="32" r="29.5" fill="none" stroke="url(#gSil)" stroke-width="2"/>
+      <circle cx="32" cy="32" r="25" fill="none" stroke="#8a4b2a" stroke-width=".8" stroke-dasharray="2 2.6"/>
+      <path d="M32 9 13 47l19-9z" fill="url(#gSil)"/>
+      <path d="M32 9l19 38-19-9z" fill="url(#gCop)"/>
+      <path d="M32 38v15" stroke="url(#gSil)" stroke-width="2"/>
+      <path d="M6 33h10M48 33h10" stroke="#9ea3aa" stroke-width="1.4"/>
+    </symbol>
+  </defs>
+</svg>
+
+<header class="nav" id="top">
+  <a class="brand" href="#inicio" aria-label="C.A.M.S, inicio">
+    <svg class="brand-mark"><use href="#emblem"/></svg>
+    <span class="brand-txt">C.A.M.S</span>
+  </a>
+  <button class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="menu">
+    <span></span><span></span><span class="sr">Menú</span>
+  </button>
+  <nav class="menu" id="menu">
+    <a href="#mision">Misión</a>
+    <a href="#divisiones">Divisiones</a>
+    <a href="#hangar">Hangar 3D</a>
+    <a href="#integrantes">Integrantes</a>
+    <a href="#ingreso">Ingreso</a>
+    <a class="btn btn-sm" href="#solicitud">Solicitar ingreso</a>
+  </nav>
+</header>
+
+<main>
+
+<!-- ================= HERO ================= -->
+<section class="hero" id="inicio">
+  <div class="hero-fig">
+    <canvas id="heroCanvas" aria-label="Caza a escala en 3D volando sobre una cuadrícula"></canvas>
+    <div class="hud" aria-hidden="true">
+      <span class="hud-c tl"></span><span class="hud-c tr"></span><span class="hud-c bl"></span><span class="hud-c br"></span>
+      <div class="reticle"><i></i><i></i></div>
+      <div class="hud-read r1">ALT <b id="hAlt">0120</b> m</div>
+      <div class="hud-read r2">VEL <b id="hVel">042</b> km/h</div>
+      <div class="hud-read r3">RUMBO <b id="hHdg">270</b>°</div>
+      <div class="horizon" id="hHor"></div>
+    </div>
+  </div>
+  <div class="hero-copy">
+    <h1>
+      <span class="h1-big">C.A.M.S</span>
+      <span class="h1-full">Comité de Aero Manufactureras Scrompi</span>
+    </h1>
+    <p class="lead">Un comité de manufactureras independientes que diseñan, construyen y prueban sus propias máquinas: planeadores, aviones RC, drones, carros RC y misiles RC. Cada manufacturera llega con su nombre, su equipo y su primer proyecto.</p>
+    <div class="cta">
+      <a class="btn" href="#integrantes">Ver integrantes</a>
+      <a class="btn btn-ghost" href="#ingreso">Requisitos de ingreso</a>
+    </div>
+  </div>
+  <dl class="hero-stats">
+    <div><dt>Manufactureras</dt><dd id="statM">1</dd></div>
+    <div><dt>Fundadores</dt><dd id="statF">2</dd></div>
+    <div><dt>Divisiones</dt><dd>5</dd></div>
+    <div><dt>Fundación</dt><dd>2026</dd></div>
+  </dl>
+</section>
+
+<!-- ================= MISIÓN ================= -->
+<section class="band mision" id="mision">
+  <div class="wrap two">
+    <div>
+      <p class="kicker">Acta constitutiva</p>
+      <h2>Construimos lo que vuela, rueda y despega.</h2>
+      <p>C.A.M.S nace como un proyecto escolar entre amigos con una idea sencilla: dejar de ver aviones en videos y empezar a fabricarlos. El comité reúne a varias manufactureras, cada una con su propia marca, que comparten planos, piezas, pruebas y errores.</p>
+      <p>Aquí no se compite por quién compra el modelo más caro, sino por quién lo diseña, lo arma y lo hace funcionar.</p>
+    </div>
+    <ol class="articles">
+      <li><span class="art">Artículo I</span><h3>Diseñar</h3><p>Todo proyecto empieza en papel: boceto, medidas y una razón para existir.</p></li>
+      <li><span class="art">Artículo II</span><h3>Construir</h3><p>Balsa, espuma, fibra de carbono, impresión 3D. Se fabrica con las manos y se documenta con fotos.</p></li>
+      <li><span class="art">Artículo III</span><h3>Probar</h3><p>Nada está terminado hasta que vuela, rueda o despega. Y si falla, se repara y se vuelve a intentar.</p></li>
+      <li><span class="art">Artículo IV</span><h3>Compartir</h3><p>Lo que aprende una manufacturera lo aprende todo el comité.</p></li>
+    </ol>
+  </div>
+</section>
+
+<!-- ================= DIVISIONES ================= -->
+<section class="band divisiones" id="divisiones">
+  <div class="wrap">
+    <div class="sec-head">
+      <p class="kicker">Divisiones</p>
+      <h2>Cinco divisiones, un mismo cielo.</h2>
+      <p>Toca una división para verla en el hangar 3D.</p>
+    </div>
+    <div class="div-grid" id="divGrid"></div>
+  </div>
+</section>
+
+<!-- ================= HANGAR 3D ================= -->
+<section class="band hangar" id="hangar">
+  <div class="wrap">
+    <div class="sec-head">
+      <p class="kicker">Hangar 3D</p>
+      <h2>Modelos de referencia del comité.</h2>
+    </div>
+    <div class="hangar-box">
+      <div class="hangar-fig">
+        <canvas id="hangarCanvas" aria-label="Visor 3D del vehículo seleccionado. Arrastra para girarlo."></canvas>
+        <span class="hud-c tl"></span><span class="hud-c tr"></span><span class="hud-c bl"></span><span class="hud-c br"></span>
+        <p class="drag-hint">Arrastra para girar</p>
+        <p class="no-gl-msg">Tu navegador no pudo iniciar el visor 3D.</p>
+      </div>
+      <aside class="spec" aria-live="polite">
+        <div class="tabs" role="tablist" id="tabs"></div>
+        <p class="spec-code" id="specCode"></p>
+        <h3 id="specName"></h3>
+        <p id="specDesc"></p>
+        <dl class="spec-list" id="specList"></dl>
+        <p class="note">Cifras de referencia para planear un proyecto, no de un vehículo terminado.</p>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<!-- ================= INTEGRANTES ================= -->
+<section class="band integrantes" id="integrantes">
+  <div class="wrap">
+    <div class="sec-head">
+      <p class="kicker">Registro de manufactureras</p>
+      <h2>Integrantes del comité.</h2>
+      <p>Cada manufacturera es una empresa independiente dentro de C.A.M.S, con sus propios fundadores, su logo y su lema.</p>
+    </div>
+    <div id="registro"></div>
+    <div class="slots" id="slots"></div>
+  </div>
+</section>
+
+<!-- ================= INGRESO ================= -->
+<section class="band ingreso" id="ingreso">
+  <div class="wrap">
+    <div class="sec-head">
+      <p class="kicker">Orden de ingreso</p>
+      <h2>Cómo unir tu manufacturera al comité.</h2>
+      <p>Arma tu expediente y mándalo por correo a <a class="mail" href="mailto:mateooliverasiu1@gmail.com">mateooliverasiu1@gmail.com</a>. El comité lo revisa y, si está completo, tu manufacturera aparece en el registro.</p>
+    </div>
+
+    <div class="req-grid">
+      <div class="req">
+        <h3>Requisitos del expediente</h3>
+        <ul class="checklist">
+          <li><b>Nombre de la manufacturera.</b> El nombre oficial con el que se registra (ej. WarHawk Industries).</li>
+          <li><b>Logo.</b> En PNG o JPG, de preferencia con fondo transparente.</li>
+          <li><b>Slogan.</b> Una frase corta que defina a la manufacturera.</li>
+          <li><b>Equipo.</b> Nombre completo de cada integrante y su rol (fundador, piloto, diseñador…). Mínimo 1, máximo 5.</li>
+          <li><b>Foto de los integrantes.</b> Una foto por persona, con la cara visible.</li>
+          <li><b>Proyectos.</b> Mínimo 1: nombre, tipo (planeador, avión RC, dron, carro RC, misil RC u otro), una descripción corta y una foto o boceto.</li>
+          <li><b>Presentación.</b> Dos o tres líneas sobre qué quieren construir dentro del comité.</li>
+          <li><b>Compromiso de seguridad.</b> Aceptar el protocolo de seguridad del comité.</li>
+        </ul>
+      </div>
+      <div class="steps">
+        <h3>Proceso</h3>
+        <ol>
+          <li><b>Arma tu expediente</b><span>Reúne logo, slogan, equipo, fotos y al menos un proyecto.</span></li>
+          <li><b>Envía el correo</b><span>Asunto: «Solicitud de ingreso — nombre de tu manufacturera». Adjunta las imágenes.</span></li>
+          <li><b>Revisión del comité</b><span>Los miembros revisan que el expediente esté completo y pueden pedir cambios.</span></li>
+          <li><b>Alta oficial</b><span>Tu manufacturera recibe su número de registro y aparece en esta página.</span></li>
+        </ol>
+      </div>
+    </div>
+
+    <!-- Generador de solicitud -->
+    <div class="gen" id="solicitud">
+      <form class="gen-form" id="genForm" novalidate>
+        <h3>Generador de solicitud</h3>
+        <p class="gen-sub">Llena los datos y te armamos el correo listo para enviar. Las imágenes las adjuntas tú.</p>
+        <label for="fNombre">Nombre de la manufacturera</label>
+        <input id="fNombre" name="nombre" type="text" autocomplete="organization" placeholder="Ej. Falcon Dynamics">
+        <label for="fSlogan">Slogan</label>
+        <input id="fSlogan" name="slogan" type="text" placeholder="Ej. Hecho para subir.">
+        <label for="fEquipo">Equipo (un integrante por línea, con su rol)</label>
+        <textarea id="fEquipo" name="equipo" rows="3" placeholder="Ana Pérez López — fundadora&#10;Diego Ruiz Mora — piloto"></textarea>
+        <div class="row2">
+          <div>
+            <label for="fTipo">Tipo del primer proyecto</label>
+            <select id="fTipo" name="tipo">
+              <option>Planeador</option>
+              <option>Avión RC</option>
+              <option>Dron</option>
+              <option>Carro RC</option>
+              <option>Misil RC</option>
+              <option>Otro</option>
+            </select>
+          </div>
+          <div>
+            <label for="fProyecto">Nombre del proyecto</label>
+            <input id="fProyecto" name="proyecto" type="text" placeholder="Ej. Halcón 1">
+          </div>
+        </div>
+        <label for="fDesc">Descripción del proyecto</label>
+        <textarea id="fDesc" name="desc" rows="2" placeholder="Qué es, de qué está hecho y en qué etapa va."></textarea>
+        <label class="check"><input id="fSeg" type="checkbox"> Aceptamos el protocolo de seguridad del comité</label>
+        <div class="adj">
+          <span>Adjuntar al correo:</span>
+          <label class="check"><input id="aLogo" type="checkbox"> Logo</label>
+          <label class="check"><input id="aFotos" type="checkbox"> Fotos del equipo</label>
+          <label class="check"><input id="aProy" type="checkbox"> Foto o boceto del proyecto</label>
+        </div>
+      </form>
+      <div class="gen-out">
+        <div class="paper">
+          <div class="paper-head">
+            <span>Para: <b>mateooliverasiu1@gmail.com</b></span>
+            <span>Asunto: <b id="outSubject">Solicitud de ingreso</b></span>
+          </div>
+          <pre id="outBody"></pre>
+          <div class="meter"><span id="meterBar"></span></div>
+          <p class="meter-txt" id="meterTxt"></p>
+        </div>
+        <div class="gen-actions">
+          <a class="btn" id="mailBtn" href="mailto:mateooliverasiu1@gmail.com">Abrir en mi correo</a>
+          <button class="btn btn-ghost" type="button" id="copyBody">Copiar solicitud</button>
+          <button class="btn btn-ghost" type="button" id="copyMail">Copiar correo</button>
+        </div>
+        <p class="copy-msg" id="copyMsg" role="status"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= SEGURIDAD ================= -->
+<section class="band seguridad" id="seguridad">
+  <div class="wrap two">
+    <div>
+      <p class="kicker">Protocolo de seguridad</p>
+      <h2>Primero la seguridad, después el cielo.</h2>
+      <p>Todo miembro del comité acepta estas reglas antes de probar cualquier proyecto.</p>
+    </div>
+    <ul class="rules">
+      <li>Los misiles RC son cohetes de modelismo: solo con motores comerciales certificados, nunca con mezclas o explosivos caseros.</li>
+      <li>Lanzamientos y pruebas con motor, siempre con un adulto responsable presente.</li>
+      <li>Volar en campo abierto, lejos de personas, casas, cables eléctricos y aeropuertos.</li>
+      <li>Drones: respetar las reglas de la AFAC y las del lugar donde se vuela.</li>
+      <li>Baterías LiPo: cargarlas vigiladas, en bolsa o caja ignífuga, y nunca usarlas infladas o golpeadas.</li>
+      <li>Hélices quitadas cuando se trabaja con el modelo conectado en mesa.</li>
+    </ul>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <div class="foot-brand">
+      <svg class="brand-mark lg"><use href="#emblem"/></svg>
+      <div>
+        <b>C.A.M.S</b>
+        <span>Comité de Aero Manufactureras Scrompi</span>
+        <span>Proyecto escolar · México · <span id="year">2026</span></span>
+      </div>
+    </div>
+    <nav class="foot-nav">
+      <a href="#mision">Misión</a>
+      <a href="#divisiones">Divisiones</a>
+      <a href="#hangar">Hangar 3D</a>
+      <a href="#integrantes">Integrantes</a>
+      <a href="#ingreso">Ingreso</a>
+    </nav>
+    <div class="foot-contact">
+      <span>Solicitudes de ingreso</span>
+      <a href="mailto:mateooliverasiu1@gmail.com">mateooliverasiu1@gmail.com</a>
+    </div>
+  </div>
+</footer>
+
+<script src="js/data.js"></script>
+<script src="js/three.min.js"></script>
+<script src="js/models.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
